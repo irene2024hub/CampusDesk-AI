@@ -1,0 +1,22 @@
+
+name: Sync CampusDesk AI to Hugging Face
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout GitHub repository
+        uses: actions/checkout@v4
+
+      - name: Push files to Hugging Face Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          git push --force https://IRENE2024HUB:${HF_TOKEN}@huggingface.co/spaces/IRENE2024HUB/campusdesk-ai-g6 HEAD:main
