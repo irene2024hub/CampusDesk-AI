@@ -1,0 +1,23 @@
+{
+  "saved_at": "2026-12-06T17:38:36.542559",
+  "project": "CampusDesk AI",
+  "team": "Group 6",
+  "selected_classifier": "TF-IDF + Logistic Regression",
+  "MODEL_ID": "Davlan/afro-xlmr-base",
+  "EMBEDDING_MODEL_ID": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "GENERATOR_MODEL_ID": "Qwen/Qwen2.5-1.5B-Instruct",
+  "SEED": 42,
+  "labels": [
+    "deadline",
+    "documents",
+    "eligibility",
+    "fees"
+  ],
+  "allowed_intents": "{'documents', 'deadline', 'eligibility', 'fees'}",
+  "best_analyzer": "char_wb",
+  "best_ngram": [
+    2,
+    5
+  ],
+  "best_c": 10.0
+}

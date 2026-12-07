@@ -1,0 +1,5 @@
+﻿rule_id,topic,value,unit,conditions,source_note
+FEE-001,maximum_bursary_award,150000,NGN,Maximum only; actual award may be lower after assessment and subject to available funds.,Fictional rule from GU-BUR-004
+FEE-002,application_fee,0,NGN,No application fee is charged. Applicants should not pay an individual to submit.,Fictional rule from GU-BUR-004
+FEE-003,payment_method,verified_student_bank_account,method,Payment is made after award acceptance and payment verification.,Fictional rule from GU-BUR-004
+FEE-004,payment_timeline,14,working_days,Within 14 working days after award acceptance and completion of payment verification.,Fictional rule from GU-BUR-004

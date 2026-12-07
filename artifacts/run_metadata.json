@@ -1,0 +1,60 @@
+{
+  "seed": 42,
+  "intent_labels": [
+    "deadline",
+    "documents",
+    "eligibility",
+    "fees"
+  ],
+  "selected_classifier": "baseline",
+  "selection_rule": "Highest validation macro-F1; baseline wins exact ties for simplicity.",
+  "validation_comparison": [
+    {
+      "model": "TF-IDF + Logistic Regression",
+      "accuracy": 0.9166666666666666,
+      "macro_precision": 0.9226190476190477,
+      "macro_recall": 0.9166666666666667,
+      "macro_f1": 0.9163752913752914
+    },
+    {
+      "model": "Fine-tuned multilingual encoder",
+      "accuracy": 0.875,
+      "macro_precision": 0.9166666666666666,
+      "macro_recall": 0.875,
+      "macro_f1": 0.8666666666666667
+    }
+  ],
+  "test_comparison": [
+    {
+      "model": "TF-IDF + Logistic Regression",
+      "accuracy": 0.9583333333333334,
+      "macro_precision": 0.9642857142857143,
+      "macro_recall": 0.9583333333333334,
+      "macro_f1": 0.9580419580419581
+    },
+    {
+      "model": "Fine-tuned multilingual encoder",
+      "accuracy": 0.7916666666666666,
+      "macro_precision": 0.8863636363636364,
+      "macro_recall": 0.7916666666666666,
+      "macro_f1": 0.8037433155080214
+    }
+  ],
+  "encoder_model_id": "Davlan/afro-xlmr-base",
+  "embedding_model_id": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "generator_model_id": "Qwen/Qwen2.5-1.5B-Instruct",
+  "asr_model_id": "openai/whisper-small",
+  "baseline_settings": {
+    "analyzer": "char_wb",
+    "ngram_range": [
+      2,
+      5
+    ],
+    "C": 10.0
+  },
+  "torch_version": "2.14.1+cpu",
+  "cuda_available": false,
+  "document_count": 8,
+  "passage_count": 11,
+  "request_count": 120
+}
