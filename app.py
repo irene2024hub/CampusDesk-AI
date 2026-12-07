@@ -5,6 +5,8 @@ import time
 import warnings
 from pathlib import Path
 
+import spaces  # Must be imported before torch and ML libraries for ZeroGPU.
+
 import gradio as gr
 import joblib
 import numpy as np
@@ -30,7 +32,7 @@ GENERATOR_MODEL_ID = os.getenv(
     "Qwen/Qwen2.5-1.5B-Instruct",
 )
 ASR_MODEL_ID = os.getenv("CAMPUSDESK_ASR_MODEL", "openai/whisper-small")
-DEVICE = 0 if torch.cuda.is_available() else -1
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 TORCH_DTYPE = torch.float16 if torch.cuda.is_available() else torch.float32
 
 SYSTEM_INSTRUCTIONS = (
@@ -273,7 +275,7 @@ class CampusDeskService:
         self.encoder_classifier = None
 
         # Load the query embedder only; passage embeddings are already packaged.
-        self.embedder = SentenceTransformer(EMBEDDING_MODEL_ID)
+        self.embedder = SentenceTransformer(EMBEDDING_MODEL_ID, device=DEVICE)
         embedding_dimension = int(self.passage_embeddings.shape[1])
         probe = self.embedder.encode(
             ["CampusDesk embedding dimension check"],
@@ -290,10 +292,17 @@ class CampusDeskService:
         self.generator = pipeline(
             "text-generation",
             model=GENERATOR_MODEL_ID,
-            device_map="auto" if torch.cuda.is_available() else None,
+            device=DEVICE,
             torch_dtype=TORCH_DTYPE,
         )
-        self.asr = None
+
+        # Load Whisper at startup as well, rather than loading it during a GPU request.
+        self.asr = pipeline(
+            "automatic-speech-recognition",
+            model=ASR_MODEL_ID,
+            chunk_length_s=30,
+            device=DEVICE,
+        )
 
     def predict_intent(self, question):
         if self.selected_classifier == "baseline":
@@ -547,13 +556,6 @@ class CampusDeskService:
     def transcribe(self, audio_path):
         if not audio_path:
             return ""
-        if self.asr is None:
-            self.asr = pipeline(
-                "automatic-speech-recognition",
-                model=ASR_MODEL_ID,
-                chunk_length_s=30,
-                device=DEVICE,
-            )
         result = self.asr(audio_path)
         return str(result.get("text", "")).strip()
 
@@ -585,6 +587,11 @@ def initialise():
         service = CampusDeskService()
     return service
 
+
+# ZeroGPU requires models to be placed on its managed CUDA device at startup.
+# This also avoids loading large models inside a user's time-limited GPU request.
+service = CampusDeskService()
+
 def format_evidence(items):
     if not items:
         return "No evidence passages were retrieved."
@@ -594,6 +601,7 @@ def format_evidence(items):
         for item in items
     )
 
+@spaces.GPU(duration=60)
 def ui_ask(question, reply_language):
     try:
         answer, evidence, trace = initialise().answer(question, reply_language)
@@ -601,6 +609,7 @@ def ui_ask(question, reply_language):
     except Exception as exc:
         return f"Unable to answer: {exc}", "", "{}"
 
+@spaces.GPU(duration=60)
 def ui_transcribe(audio_path):
     if not audio_path:
         return "", "No audio was received. Check microphone permission or upload an audio file."
