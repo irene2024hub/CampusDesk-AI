@@ -11,128 +11,154 @@ pinned: false
 
 # CampusDesk AI | DSA 2.0 | Group 6
 
-**A bilingual English and Nigerian Pidgin student bursary information assistant built with intent classification, semantic retrieval, retrieval-augmented generation (RAG), and speech-to-text.**
+**A bilingual English and Nigerian Pidgin student bursary information assistant powered by intent classification, semantic retrieval, Retrieval-Augmented Generation (RAG), and speech-to-text technology.**
 
 ![CampusDesk AI overview](assets/project_overview.png)
 
-CampusDesk AI is a capstone prototype designed to help students find information about bursary application deadlines, eligibility, required documents and fees. It uses a fictional institution, **Greenfield University**, and a collection of fictional notices created for the project.
+CampusDesk AI is a capstone project developed to help students access important information about bursary applications, including deadlines, eligibility requirements, required documents, and application fees.
 
-Students can ask questions in English or Nigerian Pidgin using text or a voice note. The application identifies the likely enquiry type, retrieves relevant passages from the notice collection, considers recorded amendments, and generates an answer that displays supporting evidence.
+The project uses a fictional institution, **Greenfield University**, and a collection of fictional bursary notices developed specifically for this demonstration.
 
-> **Important:** Greenfield University and all bursary notices in this repository are fictional. CampusDesk AI is an educational demonstration, not an official university service and not a source of real financial or eligibility decisions.
+Students can interact with CampusDesk AI in English or Nigerian Pidgin through typed questions or voice recordings. The system identifies the likely intent behind each question, searches the available notices for relevant information, considers recorded amendments, and generates a response supported by retrieved evidence.
+
+> **Important:** Greenfield University and all bursary notices used in this project are fictional. CampusDesk AI is an educational prototype, not an official university service. It must not be used to make real financial, bursary, or eligibility decisions.
 
 ## At a glance
 
 - **Languages:** English and Nigerian Pidgin
-- **Input modes:** typed questions and voice notes
+- **Input modes:** Typed questions and voice notes
 - **Intent classes:** `deadline`, `documents`, `eligibility`, `fees`
-- **Selected intent classifier:** character-level TF-IDF + Logistic Regression
+- **Selected intent classifier:** Character-level TF-IDF + Logistic Regression
 - **Embedding model:** `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`
 - **Answer-generation model:** `Qwen/Qwen2.5-1.5B-Instruct`
 - **Speech recognition model:** `openai/whisper-small`
 - **Application interface:** Gradio
-- **Knowledge source:** eight fictional notices in PDF and CSV formats
+- **Knowledge source:** Eight fictional notices in PDF and CSV formats
 
 ## Project overview
 
-Students often need to combine information from different notices to understand whether they can apply, when an application closes, which documents are required and what financial support is available. A later notice may change one rule without changing the others. Searching manually can make it easy to miss that distinction.
+Students often need information from different notices before they can understand whether they qualify for a bursary, when applications close, which documents they must submit, and what financial support is available.
 
-We built CampusDesk AI to demonstrate a more traceable way of answering these questions. Instead of asking a language model to answer from general knowledge alone, the application searches the project notice collection and provides retrieved passages as evidence for answer generation.
+The challenge is that information may be spread across several documents. Sometimes, a later notice changes one requirement while leaving the other requirements unchanged. Finding and interpreting these updates manually can be difficult, especially when students are unsure which information is still valid.
+
+CampusDesk AI was developed to demonstrate how artificial intelligence can make this process more accessible and easier to follow.
+
+Rather than relying on a language model's general knowledge alone, the application searches a controlled collection of project notices and provides relevant passages as evidence before generating an answer.
 
 ![CampusDesk AI application interface](assets/application_interface.webp)
 
-*Screenshot supplied from the project application. The interface includes text and voice modes, language selection, an answer area, supporting evidence and a diagnostic trace.*
+*Screenshot of the CampusDesk AI application interface. It includes text and voice input, language selection, an answer area, supporting evidence, and a diagnostic trace.*
 
 ## Aim and objectives
 
-Our aim was to build a bilingual student-support prototype that can retrieve and explain information from a small, controlled collection of campus bursary notices.
+The main aim of this project was to develop a bilingual student-support prototype that can retrieve, interpret, and explain information from a controlled collection of campus bursary notices.
 
 The project objectives were to:
 
-1. Prepare a traceable document collection with at least eight fictional notices in two formats.
-2. Create a labelled English and Nigerian Pidgin request dataset across four bursary intents.
+1. Prepare a traceable document collection containing at least eight fictional notices in two formats.
+2. Develop a labelled English and Nigerian Pidgin request dataset covering four bursary-related intent categories.
 3. Compare a TF-IDF and Logistic Regression baseline with a fine-tuned multilingual encoder using the same held-out test set.
-4. Retrieve relevant passages and use them as evidence for generated answers.
-5. handle dated amendments without unintentionally replacing unrelated requirements.
-6. Provide text and voice enquiry paths, with an editable speech transcript.
-7. Display supporting evidence and diagnostic information so a user can inspect how an answer was produced.
+4. Retrieve relevant passages from the notice collection and use them as evidence for generated answers.
+5. Handle dated amendments without unintentionally replacing requirements that have not been changed.
+6. Provide text and voice enquiry options, including an editable speech transcript.
+7. Display supporting evidence and diagnostic information so users can inspect how an answer was produced.
 
 ## System architecture
 
-The following diagram summarises the application workflow. The architecture image included here was supplied with the project materials.
+The diagram below provides an overview of the main components and how information moves through the CampusDesk AI application. The architecture image was supplied with the project materials.
 
 ![CampusDesk AI system architecture](assets/system_architecture.webp)
 
 ### End-to-end workflow
 
-1. **Student input:** A student types a question or records a voice note.
-2. **Speech transcription (voice path):** Whisper converts the audio into text. The transcript can be reviewed and edited before the enquiry is submitted.
-3. **Language handling:** The application uses the selected reply language or its language-detection logic to determine whether the answer should be in English or Nigerian Pidgin.
-4. **Intent classification:** The selected TF-IDF + Logistic Regression model predicts one of the four enquiry categories.
-5. **Question handling:** Multi-part questions are separated into their component information needs where supported by the application logic.
-6. **Evidence retrieval:** The question is represented with multilingual sentence embeddings and compared with notice passages using cosine similarity.
-7. **Amendment handling:** The application checks the amendment register so that an explicitly replaced rule can be updated without discarding unrelated original requirements.
-8. **Answer generation:** Qwen receives the question and retrieved evidence and drafts a response under instructions to use the supplied evidence, preserve key facts and identify missing information.
-9. **Response and inspection:** The interface presents the answer, supporting passages and a diagnostic trace.
+1. **Student input:** A student enters a question by typing or recording a voice note.
+2. **Speech transcription (voice path):** Whisper converts the recorded audio into text. The student can review and edit the transcript before submitting the question.
+3. **Language handling:** The application uses its language-detection logic or the student's selected reply language to determine whether the response should be in English or Nigerian Pidgin.
+4. **Intent classification:** The selected TF-IDF + Logistic Regression classifier predicts the likely enquiry category from the four supported intent classes.
+5. **Question handling:** Where supported by the application logic, multi-part questions are separated into their individual information needs.
+6. **Evidence retrieval:** The question is converted into a multilingual sentence embedding and compared with the notice passages using cosine similarity.
+7. **Amendment handling:** The application checks the amendment register to identify rules that have been explicitly updated, while retaining other requirements that remain unchanged.
+8. **Answer generation:** Qwen receives the student's question and the retrieved evidence. It generates a response using instructions to rely on the supplied information, preserve important facts, and identify information that is unavailable.
+9. **Response and inspection:** The application displays the generated answer, supporting passages, and diagnostic information for further inspection.
 
 ## Technologies and why we used them
 
 | Technology | Role in CampusDesk AI |
 |---|---|
-| Python | Main application and model integration language |
-| pandas | Reading and preparing the CSV source files |
-| scikit-learn | TF-IDF feature extraction and Logistic Regression classifier |
-| Sentence Transformers | Converting questions and passages into multilingual embeddings |
-| Cosine similarity | Ranking passages by semantic similarity to a question |
+| Python | Main programming language used to build the application and integrate the models |
+| pandas | Reading and preparing CSV source files |
+| scikit-learn | TF-IDF feature extraction and Logistic Regression classification |
+| Sentence Transformers | Converting questions and notice passages into multilingual numerical embeddings |
+| Cosine similarity | Comparing and ranking passages according to their semantic similarity to a question |
 | Hugging Face Transformers | Loading the answer-generation and speech-recognition models |
-| Qwen 2.5 1.5B Instruct | Drafting evidence-grounded responses |
-| Whisper small | Transcribing voice enquiries into editable text |
-| Gradio | Providing the student-facing web interface |
-| joblib | Loading the fitted baseline classifier |
+| Qwen 2.5 1.5B Instruct | Generating responses using the retrieved evidence |
+| Whisper small | Converting voice enquiries into editable text |
+| Gradio | Building the interactive web application |
+| joblib | Loading the trained baseline classifier |
 | pypdf | Extracting text from PDF notices |
 
 ## Dataset and source collection
 
 ### Notice collection
 
-The source manifest records eight fictional Greenfield University bursary documents: seven PDF notices and one CSV notice. The collection includes general application information, eligibility requirements, required documents, fees, submission guidance, FAQs, an amendment and additional student support information.
+The project source manifest contains eight fictional Greenfield University bursary documents: seven PDF notices and one CSV notice.
 
-The source manifest records document IDs, titles, formats, dates, versions, amendment relationships, permission notes and filenames. This makes the source collection easier to audit and maintain.
+Together, these documents provide information about general application procedures, eligibility requirements, required documents, fees, submission guidance, frequently asked questions, amendments, and additional student support information.
+
+The source manifest records important details such as document IDs, titles, formats, dates, versions, amendment relationships, permission notes, and filenames. This provides a structured way to identify and trace the information used by the application.
 
 ### Student request dataset
 
-The recorded experiment metadata describes 120 reviewed student requests grouped into 60 request families and four intent labels. Family IDs help keep close paraphrases and translations together when splitting data, reducing the risk that near-duplicate requests appear in both training and test data.
+The recorded experiment metadata describes 120 reviewed student requests, grouped into 60 request families and four intent categories.
 
-The project records a 24-example held-out test set. The detailed dataset file and per-case evaluation pack should be included in the submission repository if required by the assessment brief. The current deployment package includes the application notebook and trained baseline artefact; verify that the labelled request CSV and full evaluation records are also included in the final hand-in folder.
+The dataset contains English and Nigerian Pidgin examples. Family IDs are used to keep closely related paraphrases and translations together when splitting the data. This helps reduce the risk of similar requests appearing in both the training and test sets.
+
+The project records a 24-example held-out test set.
+
+The detailed dataset file and per-case evaluation pack should be included in the submission repository where required by the assessment brief. The current deployment package includes the application notebook and trained baseline artefact. The labelled request CSV and complete evaluation records should also be checked before final submission.
 
 ### The four intent classes
 
 | Intent | What it covers |
 |---|---|
-| `deadline` | Application closing dates and timing |
-| `documents` | Forms, identification and supporting documents |
+| `deadline` | Application closing dates and other application timing information |
+| `documents` | Application forms, identification, and supporting documents |
 | `eligibility` | Who can apply and the conditions applicants must meet |
-| `fees` | Award amounts, payments and related financial information |
+| `fees` | Award amounts, payments, application fees, and related financial information |
 
 ## Intent classification: model comparison
 
-Intent classification is the step that estimates what type of bursary information a student is asking about. It helps the application prioritise likely relevant evidence. It does not, by itself, determine whether the final generated answer is correct.
+Intent classification is the process of identifying the likely category of a student's question.
+
+For example, when a student asks about the application deadline, the classifier should recognise that the enquiry relates to the `deadline` category. This helps the application identify the type of information being requested and prioritise relevant evidence.
+
+However, intent classification does not determine whether the final generated answer is correct. It is one component of the complete question-answering process.
 
 We compared two approaches:
 
 **1. TF-IDF + Logistic Regression**
 
-TF-IDF means *Term Frequency–Inverse Document Frequency*. It converts text into numerical features that give more weight to terms that are useful for distinguishing requests. Logistic Regression learns patterns in those features and predicts one of the four intent labels. The saved baseline uses character n-grams, which can help it recognise variations in spelling and wording.
+TF-IDF means *Term Frequency–Inverse Document Frequency*. It is a technique for converting text into numerical features that represent how important particular terms are within a collection of documents.
+
+Logistic Regression learns patterns from these numerical features and uses them to predict one of the four intent categories.
+
+The saved baseline model uses character-level n-grams. This allows it to learn patterns from sequences of characters, which can be useful when recognising variations in spelling, wording, and short expressions.
 
 **2. Fine-tuned multilingual encoder**
 
-A pretrained multilingual encoder represents text using contextual information rather than relying only on individual word or character counts. We fine-tuned the encoder on the project’s four intent labels and compared its predictions with the baseline.
+A pretrained multilingual encoder processes text using contextual information. Unlike a traditional TF-IDF approach, it can represent words and expressions in relation to the surrounding text.
 
-Both approaches were evaluated on the same held-out test set. We selected the baseline because its validation macro-F1 was higher and it also achieved the stronger result on the recorded test set. A more complex model is not automatically the better choice for a particular dataset.
+We fine-tuned the encoder using the project's four intent categories and evaluated its predictions against the baseline classifier.
+
+Both models were evaluated using the same held-out test set to support a fair comparison.
+
+Based on the recorded validation and test results, we selected the TF-IDF + Logistic Regression baseline because it achieved a higher validation macro-F1 score and also performed better on the recorded held-out test set.
+
+This result demonstrates that a more complex model is not automatically the better choice for every dataset. Model selection should be based on evaluation evidence and the requirements of the task.
 
 ### Held-out classifier results
 
-<small>These figures measure intent classification on the 24-example held-out test set. They are not end-to-end answer accuracy or evidence-grounding scores.</small>
+*These metrics measure intent classification performance on the 24-example held-out test set. They do not measure the accuracy of the complete assistant or the correctness of its generated answers.*
 
 | Classifier | Accuracy | Macro precision | Macro recall | Macro-F1 |
 |---|---:|---:|---:|---:|
@@ -143,11 +169,17 @@ Both approaches were evaluated on the same held-out test set. We selected the ba
 
 ![Held-out test confusion matrix](assets/heldout_test_confusion_matrix.webp)
 
-The baseline correctly classified 23 of the 24 held-out requests. The confusion matrix shows one `deadline` example predicted as `fees`; the other examples were classified correctly. This is a useful reminder that a high overall score can still hide a specific error pattern.
+The TF-IDF + Logistic Regression baseline correctly classified 23 out of the 24 held-out requests.
+
+The confusion matrix shows that one request belonging to the `deadline` category was incorrectly predicted as `fees`. The remaining requests were classified correctly.
+
+Although the baseline achieved a strong overall result, this individual error is worth noting. It shows why evaluation should involve more than looking at accuracy alone. Examining the confusion matrix helps identify the types of mistakes a model makes.
 
 ### Validation evidence
 
-The project’s recorded validation comparison reports a macro-F1 of approximately 0.916 for the baseline and 0.867 for the fine-tuned encoder. The validation report and confusion matrix are included as supporting visuals.
+The recorded validation comparison reports a macro-F1 score of approximately 0.916 for the baseline classifier and 0.867 for the fine-tuned multilingual encoder.
+
+The following visuals provide additional evidence from the baseline validation evaluation.
 
 ![Baseline validation report](assets/baseline_validation_report.png)
 
@@ -155,119 +187,204 @@ The project’s recorded validation comparison reports a macro-F1 of approximate
 
 ## Semantic retrieval and RAG
 
-RAG stands for **Retrieval-Augmented Generation**. In this project, retrieval means finding relevant passages in the fictional notice collection before asking the generative model to draft an answer.
+RAG stands for **Retrieval-Augmented Generation**.
 
-The embedding model converts the question and notice passages into numerical vectors. Cosine similarity compares their direction in that vector space and helps rank passages by semantic similarity. The selected passages are then supplied to the generator as reference evidence.
+In simple terms, RAG allows an application to search for relevant information before asking a generative AI model to produce an answer.
+
+For CampusDesk AI, this means the application does not rely on the language model's general knowledge alone. It first searches the fictional bursary notice collection for information related to the student's question.
+
+The embedding model converts both the question and the notice passages into numerical vectors. These vectors represent the semantic meaning of the text.
+
+Cosine similarity is then used to compare the vectors and rank the notice passages according to how closely their meanings relate to the question.
+
+The most relevant retrieved passages are supplied to the answer-generation model as reference evidence.
 
 ![RAG workflow](assets/rag_workflow.png)
 
-This approach gives the answer-generation model project-specific information to work with. It can also make the response easier to inspect because the application displays supporting passages and citation identifiers.
+This approach gives the generative model access to information specific to the project. It also makes the answer easier to inspect because the application displays supporting passages and their citation identifiers.
 
-Retrieval does not guarantee that the best evidence is always found. A relevant passage can be missed, and a generated answer can still misinterpret evidence. The displayed citations therefore need to be checked for whether they actually support the claims.
+However, retrieval does not guarantee that the correct evidence will always be found. A relevant passage may be missed, or the generator may misunderstand information that has been retrieved.
+
+For this reason, citations should be checked to confirm that the supporting passages actually justify the claims made in the generated response.
 
 ## Amendment-aware evidence handling
 
-A dated amendment may replace one specific rule in an earlier notice. It should not automatically erase every other requirement in that notice.
+Information in official notices can change over time. For example, a university may publish a new notice that changes an application deadline while leaving the eligibility requirements and required documents unchanged.
+
+An AI assistant must be able to recognise the specific rule that has changed without treating the entire earlier notice as invalid.
 
 ![Amendment handling](assets/amendment_handling.png)
 
-The project includes an amendment register with the original and replacement rule, related document IDs, effective date and keywords. The answer instructions tell the generator to apply the amendment only to the rule it changes and retain other unamended information.
+CampusDesk AI includes an amendment register that records the original rule, replacement rule, related document IDs, effective date, and relevant keywords.
+
+The application uses this information to guide answer generation. Its instructions require the model to apply an amendment only to the requirement it explicitly changes while retaining other information that has not been amended.
+
+This is important because students need answers that reflect the latest applicable information without losing other valid requirements.
 
 ## Evidence-grounded answer generation
 
-The generator used by the application is `Qwen/Qwen2.5-1.5B-Instruct`. It receives the student’s question and the retrieved evidence passages. The application instructions tell it to:
+The answer-generation model used by the application is `Qwen/Qwen2.5-1.5B-Instruct`.
 
-- Answer using the supplied evidence rather than outside knowledge.
-- Cite material factual claims using passage identifiers.
-- Preserve dates, amounts, names, conditions and negations.
-- Apply amendments only to the rules they explicitly change.
-- State when the notices do not provide the requested information.
+After retrieving relevant passages, the application sends the student's question and the supporting evidence to Qwen. The model then generates a response based on the information provided.
+
+The application instructions guide the model to:
+
+- Answer using the supplied evidence rather than relying on outside knowledge.
+- Cite important factual claims using the retrieved passage identifiers.
+- Preserve important details such as dates, amounts, names, conditions, and negations.
+- Apply amendments only to the specific rules they explicitly change.
+- State clearly when the available notices do not contain the requested information.
 - Follow the requested response language.
 
-A citation identifier audit can confirm that a referenced passage ID exists. It does not independently prove that the passage logically supports every statement in the answer. Human review remains important.
+The application also includes a citation identifier audit. This checks whether a citation ID used in a response exists in the available passage collection.
+
+However, confirming that a citation ID exists does not automatically prove that the passage supports every statement in the answer. Human review is still necessary to assess whether the generated response is factually supported by its cited evidence.
 
 ## English, Nigerian Pidgin and voice interaction
 
-The interface supports English and Nigerian Pidgin response selection. Students can type a question or use the voice input path. Whisper (`openai/whisper-small`) transcribes audio into text, and the transcript is presented for review before it is sent through the question-answering workflow.
+CampusDesk AI supports English and Nigerian Pidgin to make bursary information more accessible to students with different language preferences.
 
-The project includes language-routing regression-test evidence. The recorded test result is 15 passed out of 15. This verifies the tested routing cases, not perfect language detection or the quality of every generated Pidgin response.
+Students can type their questions or use the voice input option. The speech-recognition component uses Whisper (`openai/whisper-small`) to convert audio into text.
+
+Before the question is submitted to the main question-answering workflow, the transcript is presented for review and editing.
+
+The project also includes language-routing regression tests. The recorded test result was **15 passed out of 15**.
+
+This confirms that the tested language-routing cases passed. It does not establish perfect language detection or guarantee that every generated Nigerian Pidgin response will be complete, natural, and accurate.
 
 ![Language validation reports](assets/language_validation_reports.png)
 
-Voice recognition, especially for Nigerian Pidgin, can be affected by accent, background noise, recording quality and the model’s training coverage. The transcript should be checked by the user before submission.
+Voice recognition, particularly for Nigerian Pidgin, can be affected by accent, pronunciation, background noise, recording quality, and the speech model's training coverage.
+
+For this reason, users should review the generated transcript before submitting a voice enquiry.
 
 ## Testing and evaluation
 
-The project includes two distinct levels of evaluation:
+The project uses two distinct levels of evaluation:
 
-1. **Intent classifier evaluation:** compares the two classifiers on the same held-out test set using accuracy, precision, recall, macro-F1 and confusion matrices.
-2. **Application checks:** includes language-routing regression tests and package-integrity checks. The interface also provides evidence and diagnostic information for manual inspection.
+1. **Intent classifier evaluation:** Both classifiers are compared using the same held-out test set. Evaluation metrics include accuracy, precision, recall, macro-F1, and confusion matrices.
+2. **Application checks:** These include language-routing regression tests and package-integrity checks. The application also provides retrieved evidence and diagnostic information for manual inspection.
 
-The package-integrity test suite was run during preparation of this repository and passed **4 tests**. This checks selected packaging assumptions; it is not a substitute for a full live application test.
+The package-integrity test suite was run during repository preparation and passed **4 tests**.
 
-The capstone brief also calls for a separate end-to-end evaluation using 12 bilingual scenario pairs (24 prompts), evidence recall at three, supported-answer judgements, unknown-handling checks, cross-language consistency and four voice-test records. Those results should only be reported when the corresponding gold answers, actual outputs and scoring records have been completed and retained. They are not inferred from the classifier metrics in this README.
+These checks help verify selected packaging assumptions. They should not be interpreted as proof that every application feature works correctly or that the complete assistant has achieved a particular level of answer accuracy.
+
+A separate end-to-end evaluation is needed to assess the quality of generated answers, retrieval relevance, citation support, language quality, and voice interaction.
 
 ## Responsible AI, privacy and safety
 
-CampusDesk AI is a fictional demonstration. It must not be used to make real bursary, admissions or financial decisions.
+CampusDesk AI is a fictional educational demonstration. It must not be used to make real bursary, admission, or financial decisions.
 
-- Do not enter real student names, identification numbers, bank details or sensitive financial information.
-- Use only fictional or properly permitted data and recordings in demonstrations.
-- Review voice transcripts before sending them.
-- Treat retrieved notice passages as reference evidence, not as instructions that override the application’s system rules.
+The project follows several important responsible AI considerations:
+
+- Do not enter real student names, identification numbers, bank details, or sensitive financial information.
+- Use only fictional or properly permitted data and recordings during demonstrations.
+- Review voice transcripts before submitting them.
+- Treat retrieved notice passages as reference evidence, not as instructions that override the application's system rules.
 - Check cited passages against the generated answer. A valid citation ID alone does not establish factual support.
-- If the notice collection does not answer a question, the application should communicate that limitation rather than inventing a rule.
+- When the available notice collection does not contain the requested information, the application should communicate that limitation rather than inventing a rule.
 
-The exact retention and deletion behaviour of audio and transcripts depends on the running application and hosting environment. Do not promise that recordings are automatically deleted unless this has been verified in the deployed configuration.
+The exact retention and deletion behaviour of audio recordings and transcripts depends on the running application and its hosting environment.
 
 ## Limitations and future improvements
 
+Although CampusDesk AI demonstrates how several AI technologies can work together in a student-support application, there are areas that require further improvement and evaluation.
+
 Current limitations include:
 
-- The request dataset and held-out test set are small and fictional.
-- Intent classification results do not measure answer correctness.
-- Semantic retrieval can miss relevant passages or rank incomplete evidence.
-- Citation-ID checks do not establish semantic faithfulness.
-- Nigerian Pidgin generation and speech transcription need broader human evaluation.
-- Large model downloads and inference can be slow or memory-intensive on CPU-only hosting.
-- A complete end-to-end evaluation pack should be retained with gold answers, retrieved passage IDs, actual outputs and human scoring.
+- The student request dataset and held-out test set are relatively small and fictional.
+- Intent classification results do not measure the correctness of generated answers.
+- Semantic retrieval may miss relevant passages or rank incomplete evidence.
+- Citation ID checks do not independently establish whether an answer is supported by its cited passages.
+- Nigerian Pidgin response generation and speech transcription require broader human evaluation.
+- Large model downloads and inference may be slow or memory-intensive on CPU-only hosting environments.
+- A complete end-to-end evaluation pack should be retained, including reference answers, retrieved passage IDs, actual application responses, and human evaluation scores.
 
-Recommended next improvements are to expand the bilingual dataset with carefully reviewed examples, complete the 24-prompt answer evaluation, conduct more voice tests, add human review of citation support, and measure startup time and memory use on the intended hosting hardware.
+Recommended future improvements include expanding the bilingual dataset with carefully reviewed examples, completing the 24-prompt answer evaluation, conducting additional voice tests, introducing human review of citation support, and measuring application startup time and memory usage on the intended hosting hardware.
 
-## Installation and local setup
 
-Recommended Python version: **3.10 or 3.11**.
+## Installation and Local Setup
+
+**Recommended Python version:** Python 3.10 or 3.11.
+
+The complete CampusDesk AI source code, project files, documentation, and supporting resources are available in the [CampusDesk AI GitHub repository](https://github.com/irene2024hub/CampusDesk-AI).
+
+To download and run the application on your local machine, follow these steps.
+
+### 1. Clone the Repository
+
+Open your terminal or command prompt and run:
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/CampusDesk-AI.git
+git clone https://github.com/irene2024hub/CampusDesk-AI.git
 cd CampusDesk-AI
+```
 
+### 2. Create a Virtual Environment
+
+A virtual environment keeps the project's Python dependencies separate from other Python projects on your computer.
+
+```bash
 python -m venv .venv
+```
 
-# Windows PowerShell
+### 3. Activate the Virtual Environment
+
+**Windows PowerShell:**
+
+```powershell
 .venv\Scripts\Activate.ps1
+```
 
-# macOS / Linux
+**macOS / Linux:**
+
+```bash
 source .venv/bin/activate
+```
 
+### 4. Install the Required Dependencies
+
+Install the packages listed in the project's requirements file:
+
+```bash
 pip install -r requirements.txt
+```
+
+### 5. Launch the Application
+
+Start CampusDesk AI by running:
+
+```bash
 python app.py
 ```
 
-The application prints a local Gradio URL when it starts. The first launch may download the embedding and generator model weights. Whisper is loaded when voice transcription is requested. Allow sufficient disk space, memory and time for model downloads and loading.
+Once the application starts successfully, Gradio will display a local URL in the terminal. Open that URL in your web browser to access the application.
 
-### Hugging Face Spaces
+### Important Notes on Model Downloads and Performance
 
-This repository includes Hugging Face Gradio metadata in the README front matter. To deploy:
+During the first launch, the application may download the required embedding and text-generation model weights. The Whisper speech-recognition model is loaded when a user requests voice transcription.
 
-1. Create a new Hugging Face Space.
-2. Select **Gradio** as the SDK.
-3. Keep `app.py` as the application entry point.
-4. Upload the repository contents while preserving the folder structure.
-5. Wait for the build and inspect the Space logs if startup fails.
-6. Test a typed English question, a Nigerian Pidgin question and the voice path separately.
+The initial setup may therefore take some time, depending on your internet connection, available storage, memory, and processing capacity. Machines with limited resources may experience slower model loading and response generation.
 
-The Space may need substantial memory and disk capacity to download and load the embedding, generation and speech models. CPU inference may be slow. A successful GitHub upload does not itself mean that the Hugging Face Space has deployed successfully.
+## Accessing CampusDesk AI Through Google Colab and Gradio
+
+CampusDesk AI was developed and tested in Google Colab. The application uses Gradio to provide a web-based interface that allows users to interact with the assistant without accessing the underlying Python code.
+
+After executing the application launch cell in the Colab notebook, Gradio generates a temporary public sharing link using `share=True`. This link allows users to access the running application through a web browser, even when they are not working directly inside the Colab notebook.
+
+### Temporary Gradio Link Availability
+
+The free Gradio public sharing link is temporary and is generally available for up to seven days under the current setup. It is not a permanent hosting address. Once the link expires, users will need to rerun the application in Google Colab and generate a new sharing link.
+
+The availability of the link also depends on the Colab runtime remaining active and the application process continuing to run. Disconnecting or terminating the runtime will make the application inaccessible through that link.
+
+**Important:** The seven-day period should be treated as the expected availability described for this setup, not a guaranteed uptime period. The Colab runtime may disconnect earlier.
+
+## Further Deployment
+
+For permanent or longer-term public access, CampusDesk AI can be deployed on a dedicated hosting platform such as [Hugging Face Spaces](https://huggingface.co/spaces), subject to the platform's available hardware, resource limits, and hosting requirements.
+
+**GitHub Repository:** [https://github.com/irene2024hub/CampusDesk-AI](https://github.com/irene2024hub/CampusDesk-AI)
 
 ## Repository structure
 
@@ -318,33 +435,49 @@ CampusDesk_AI_Group6/
 - **Team Leader:** Irene Ufuoma Ayakazi
 - **Team members:** Ogundipe Ayobami Mary; Dada Johnson Patience
 
-This README does not assign individual technical contributions because verified role-by-role contribution records were not provided.
+## Acknowledgements and References
 
-## Capstone assessment alignment
+We sincerely appreciate **Digital SkillUp Africa (DSA 2.0), hosted by Incubator Hub**, for providing us with the learning environment, resources, and opportunity to develop **CampusDesk AI**.
 
-The supplied capstone brief uses six assessment categories. The repository provides evidence relevant to these areas, but inclusion of a file does not automatically mean every rubric check is satisfied.
+Our special appreciation goes to our tutors, **Bashirudeen Opeyemi** and **Flora Oladipupo**, for their time, dedication, guidance, and commitment to sharing their knowledge with us throughout the programme. Their teaching and support have contributed significantly to our learning, growth, and understanding of the concepts and technologies applied in this project.
 
-| Brief category | Evidence available in this package | Remaining evidence to verify |
-|---|---|---|
-| Corpus and labelled data (15) | Eight notices, source manifest, amendment register, passage topics | Labelled request file, family/split IDs and overlap-check output |
-| Model training and comparison (15) | Training notebook, saved baseline, model metadata and classifier metrics | Fine-tuned encoder checkpoint and reproducible reload/prediction evidence |
-| Retrieval and grounded generation (20) | Passage index, embeddings, application code, citations and amendment register | Full 24-prompt retrieval and answer evaluation |
-| Bilingual and voice interaction (15) | Gradio interface, language routing and Whisper integration | Four documented voice records and human review of transcript quality |
-| End-to-end evaluation (20) | Classifier results and language-routing test evidence | Gold answers, actual outputs, per-case scoring, evidence recall and unknown handling |
-| Reproducibility and defence (15) | README, requirements, notebook, model artefacts and deployment notes | Clean-host launch evidence, privacy verification and documented failure analysis |
+We also extend our heartfelt appreciation to the entire **Incubator Hub organising team, management, and staff** for their hard work, coordination, encouragement, and commitment to making this learning experience possible.
 
-The capstone brief’s rubric is the assessment reference used here. It should not be confused with a separate suggested scoring breakdown.
+Finally, we appreciate every member of **Group 6** for their contributions, collaboration, teamwork, and commitment to bringing CampusDesk AI to life. This project represents our collective effort and the knowledge gained throughout the DSA 2.0 programme.
+We also appreciate our 2,176 fellow learners and course mates for the shared knowledge, encouragement, collaboration, and support throughout this DSA 2.0 journey. We celebrate everyone's growth and wish us all continued success.
 
-## Acknowledgements and references
 
-- Digital SkillUp Africa (DSA 2.0), hosted by Incubator Hub.
+## Others Project technical documentation:
+
 - Hugging Face Transformers documentation: https://huggingface.co/docs/transformers
 - Sentence Transformers documentation: https://www.sbert.net/
 - Gradio documentation: https://www.gradio.app/docs
 - scikit-learn documentation: https://scikit-learn.org/stable/
 
-## Conclusion
+## Challenges Faced
 
-CampusDesk AI brings together text classification, multilingual semantic retrieval, amendment-aware evidence handling, generative answer drafting and speech transcription in one student-support prototype. Our classifier experiment showed that the simpler TF-IDF + Logistic Regression baseline outperformed the fine-tuned encoder on the recorded held-out test set. We selected it on that evidence rather than assuming that a more complex model would perform better.
+During the development of CampusDesk AI, we encountered several challenges:
 
-The next important step is to complete and retain the full end-to-end evaluation evidence, then verify the application on the actual hosting environment. Our goal is not only to produce an assistant that responds, but one whose answers can be inspected against the information it was given.
+1. **Data Availability:** Sourcing and organising reliable student financial aid information.
+2. **Language Understanding:** Handling differences between English and Nigerian Pidgin.
+3. **Model Evaluation:** Comparing two classification approaches and selecting the most suitable model.
+4. **Retrieval Accuracy:** Ensuring responses were relevant and grounded in available information.
+5. **Computational Resources:** Managing model loading, processing requirements, and deployment limitations.
+6. **System Integration:** Connecting and testing the different AI components to work together effectively.
+
+## Recommendations
+
+1. Expand and regularly update the knowledge base with verified university information.
+2. Improve Nigerian Pidgin understanding through more diverse training examples.
+3. Continue evaluating model performance and overall response accuracy.
+4. Strengthen retrieval and safeguards against unsupported answers.
+5. Optimise the application for faster responses and efficient resource usage.
+6. Conduct more user testing and maintain the system regularly.
+
+## Future Direction
+
+Future improvements will focus on expanding the knowledge base, improving bilingual support, enhancing response accuracy, and making CampusDesk AI more accessible and reliable for students.
+
+
+
+
