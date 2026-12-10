@@ -439,14 +439,28 @@ class CampusDeskService:
                 "bursary. Applicants must be full-time undergraduates and meet the other "
                 f"eligibility requirements. {citation}"
             )
-
+                          
+                    
         language_rule = (
-            "Write every part of the answer in natural Nigerian Pidgin, using Pidgin grammar "
-            "and vocabulary throughout. Do not copy English sentence structures from the source. "
-            "Keep official names, citations, dates and amounts unchanged."
-            if reply_language == "Nigerian Pidgin"
-            else "Write the entire answer in clear Standard English."
-        )
+           "STRICT LANGUAGE RULE: Write the complete answer in natural Nigerian Pidgin. "
+           "Do not answer in Standard English. Translate all explanatory sentences into "
+           "Nigerian Pidgin while preserving the original facts. Keep official names, "
+           "document IDs, citations, dates and amounts unchanged. "
+           "Use natural Pidgin sentence structures. Examples: "
+           "'The new deadline is 15 March 2027' becomes "
+           "'Di new deadline na 15 March 2027.' "
+           "'Students must submit these documents' becomes "
+           "'Students must submit dese documents' or "
+           "'Dem need to submit dese documents.' "
+           "Before returning the answer, check every sentence. If any explanatory "
+           "sentence is in Standard English, rewrite it in Nigerian Pidgin."
+          if reply_language == "Nigerian Pidgin"
+          else "Write the entire answer in clear Standard English."
+          )
+
+        
+        
+        
         polarity_rule = (
             "For every yes/no question, identify exactly what the student is asking and decide "
             "whether the supplied evidence supports Yes or No. Put that direct answer first. "
