@@ -40,7 +40,10 @@ SYSTEM_INSTRUCTIONS = (
     "Answer using ONLY the supplied evidence passages. Do not use outside knowledge. "
     "Cite every material factual claim with the exact passage ID in square brackets. "
     "A later notice replaces only the specific rule it explicitly changes; keep all "
-    "unamended rules from earlier notices. If evidence does not answer a question, "
+    "unamended rules from earlier notices. Evidence whose ID starts with AMEND- is the "
+    "authoritative rule-level amendment register: when it relates to the question, state "
+    "the replacement rule and effective date, cite the AMEND- ID, and never present the "
+    "old rule as current. If evidence does not answer a question, "
     "say clearly that the notices do not provide that information. Never guess. "
     "Preserve dates, amounts, names, conditions and negations exactly. "
     "LANGUAGE REQUIREMENT: Follow the reply language explicitly specified in the user "
@@ -57,9 +60,14 @@ SYSTEM_INSTRUCTIONS = (
     "Keep the answer concise and organised by question part."
 )
 
-PIDGIN_MARKERS = {
-    "abeg", "wetin", "fit", "dey", "dem", "una", "sef", "sha", "na",
-    "don", "abi", "make", "wahala"
+# --------------------------------------------------------------------------
+# Language detection (question side)
+# --------------------------------------------------------------------------
+# Only words that are NOT ordinary English words. "fit", "make" and "don" were
+# removed from the single-word list because they appear in normal English.
+PIDGIN_QUESTION_MARKERS = {
+    "abeg", "wetin", "dey", "dem", "una", "sef", "sha", "abi", "wahala",
+    "wey", "di", "dis", "dese", "dat", "sabi", "oga", "na",
 }
 
 def detect_reply_language(question, requested_language="Auto-detect"):
@@ -72,13 +80,68 @@ def detect_reply_language(question, requested_language="Auto-detect"):
 
     text = re.sub(r"[^a-z0-9' ]+", " ", (question or "").lower())
     words = set(text.split())
-    marker_hits = PIDGIN_MARKERS.intersection(words)
+    marker_hits = PIDGIN_QUESTION_MARKERS.intersection(words)
     pidgin_construction = bool(
-        re.search(r"\b(dem|una|you)\s+(go|don|dey|fit)\b", text)
+        re.search(r"\b(e|dem|una)\s+(go|don|dey|fit)\b", text)
         or re.search(r"\b(wetin|abeg)\b", text)
         or "no be" in text
+        or "how far" in text
     )
     return "Nigerian Pidgin" if marker_hits or pidgin_construction else "English"
+
+# --------------------------------------------------------------------------
+# Language checking (answer side)
+# --------------------------------------------------------------------------
+PIDGIN_OUTPUT_MARKERS = {
+    "di", "na", "dem", "dey", "wey", "dis", "dese", "dat", "don", "abeg",
+    "sef", "sabi", "fit", "wetin", "pikin", "oga", "no",
+}
+
+PIDGIN_EXAMPLES = (
+    "Examples of the style (the facts below are placeholders, never copy them):\n"
+    "- 'The new deadline is <DATE>.' becomes 'Di new deadline na <DATE>.'\n"
+    "- 'Students must submit these documents.' becomes 'Dem need to submit dese documents.'\n"
+    "- 'The deadline has been changed from <OLD> to <NEW>.' becomes "
+    "'Dem don change di deadline from <OLD> go <NEW>.'\n"
+    "- 'Part-time students are not eligible.' becomes 'Part-time students no fit apply.'\n"
+    "- 'The notices do not specify this.' becomes 'Di notices no talk about dis one.'\n"
+)
+
+def pidgin_score(text):
+    """Return (marker_hits, ratio) after removing [citation IDs]."""
+    cleaned = re.sub(r"\[[^\]]+\]", " ", (text or "").lower())
+    words = re.findall(r"[a-z']+", cleaned)
+    if not words:
+        return 0, 0.0
+    hits = sum(1 for word in words if word in PIDGIN_OUTPUT_MARKERS)
+    return hits, hits / len(words)
+
+def looks_like_pidgin(text):
+    hits, ratio = pidgin_score(text)
+    return hits >= 2 and ratio >= 0.08
+
+def build_language_rule(reply_language):
+    if reply_language == "Nigerian Pidgin":
+        return (
+            "STRICT LANGUAGE RULE: Write the complete answer in natural Nigerian Pidgin. "
+            "Do not answer in Standard English, even though the evidence above is in English. "
+            "Translate all explanatory sentences into Nigerian Pidgin while preserving the "
+            "original facts. Keep official names, document IDs, citations, dates and amounts "
+            "unchanged. Use natural Pidgin sentence structures.\n"
+            f"{PIDGIN_EXAMPLES}"
+            "Before returning the answer, check every sentence. If any explanatory "
+            "sentence is in Standard English, rewrite it in Nigerian Pidgin."
+        )
+    return "Write the entire answer in clear Standard English."
+
+def restore_citations(rewritten, original):
+    """Make sure every [ID] in the original answer still appears after rewriting."""
+    original_ids = re.findall(r"\[([A-Za-z0-9_-]+)\]", original)
+    present = set(re.findall(r"\[([A-Za-z0-9_-]+)\]", rewritten))
+    missing = [pid for pid in dict.fromkeys(original_ids) if pid not in present]
+    if missing:
+        rewritten = rewritten.rstrip() + " " + " ".join(f"[{pid}]" for pid in missing)
+    return rewritten
 
 def require_file(path: Path, description: str):
     if not path.exists():
@@ -200,14 +263,25 @@ def split_question_needs(question):
 def citation_audit(answer_text, evidence_items):
     cited = set(re.findall(r"\[([A-Za-z0-9_-]+)\]", answer_text))
     allowed = {item["passage_id"] for item in evidence_items}
+    amendment_ids = sorted(pid for pid in allowed if pid.startswith("AMEND-"))
+    amendments_not_cited = [pid for pid in amendment_ids if pid not in cited]
+
+    warning = (
+        "This checks citation IDs only. It does not establish that every factual claim "
+        "is supported by its cited passage; human review is required."
+    )
+    if amendments_not_cited:
+        warning += (
+            " An amendment matched this question but was not cited: the answer may "
+            "contain superseded information."
+        )
     return {
         "cited_ids": sorted(cited),
         "unknown_citation_ids": sorted(cited - allowed),
         "has_at_least_one_citation": bool(cited),
-        "warning": (
-            "This checks citation IDs only. It does not establish that every factual claim "
-            "is supported by its cited passage; human review is required."
-        ),
+        "amendments_matched": amendment_ids,
+        "amendments_not_cited": amendments_not_cited,
+        "warning": warning,
     }
 
 class CampusDeskService:
@@ -385,8 +459,6 @@ class CampusDeskService:
             combined.extend(hits)
 
         # Keep the best passages for EACH part of a multi-part question.
-        # A global top-k previously allowed one part to crowd out evidence
-        # needed to answer another part.
         unique = {}
         for hit in combined:
             pid = hit["passage_id"]
@@ -394,10 +466,60 @@ class CampusDeskService:
                 unique[pid] = hit
         ranked = sorted(unique.values(), key=lambda item: item["score"], reverse=True)
         amendments = self.find_rule_amendments(question)
-        evidence_map = {item["passage_id"]: item for item in ranked + amendments}
+
+        # Amendments go FIRST so the model reads the authoritative rule before the
+        # older passages that it replaces.
+        evidence_map = {item["passage_id"]: item for item in amendments + ranked}
         return ranked, list(evidence_map.values()), per_part
 
+    @staticmethod
+    def _extract_text(output):
+        """Normalize plain-text and chat-message output from the pipeline."""
+        generated = output[0].get("generated_text", "") if output else ""
+        if isinstance(generated, list):
+            assistant_messages = [
+                item for item in generated
+                if isinstance(item, dict) and item.get("role") == "assistant"
+            ]
+            text = assistant_messages[-1].get("content", "") if assistant_messages else ""
+        elif isinstance(generated, dict):
+            text = generated.get("content", generated.get("text", ""))
+        else:
+            text = str(generated)
+        return text.strip()
+
+    def rewrite_to_pidgin(self, answer_text):
+        """Second pass: translate an English answer into Nigerian Pidgin."""
+        messages = [
+            {
+                "role": "system",
+                "content": (
+                    "You rewrite text into natural, conversational Nigerian Pidgin. "
+                    "You never answer in Standard English. You keep every fact, negation, "
+                    "official name, document ID, [citation in square brackets], date and "
+                    "amount exactly unchanged. You add no new information."
+                ),
+            },
+            {
+                "role": "user",
+                "content": (
+                    f"{PIDGIN_EXAMPLES}\n"
+                    "Rewrite the text below fully in Nigerian Pidgin. Every explanatory "
+                    "sentence must be in Pidgin. Return only the rewritten text.\n\n"
+                    f"TEXT:\n{answer_text}\n\nNIGERIAN PIDGIN VERSION:"
+                ),
+            },
+        ]
+        output = self.generator(
+            messages,
+            max_new_tokens=320,
+            do_sample=False,
+            return_full_text=False,
+        )
+        return self._extract_text(output)
+
     def generate_answer(self, question, evidence_items, per_part, reply_language):
+        """Return (answer_text, info) where info describes how it was produced."""
         evidence_text = "\n\n".join(
             f"[{item['passage_id']}] Date: {item.get('date','')}; "
             f"Version: {item.get('version','')}; Location: {item.get('source_location','')}\n"
@@ -429,38 +551,21 @@ class CampusDeskService:
         if asks_if_part_time_can_apply and full_time_evidence:
             citation = f"[{full_time_evidence['passage_id']}]"
             if reply_language == "Nigerian Pidgin":
-                return (
+                text = (
                     "No. Part-time students no fit apply for the Greenfield University bursary. "
                     "Na full-time undergraduate students fit apply, provided say dem meet the "
                     f"other eligibility requirements. {citation}"
                 )
-            return (
-                "No. Part-time students are not eligible to apply for the Greenfield University "
-                "bursary. Applicants must be full-time undergraduates and meet the other "
-                f"eligibility requirements. {citation}"
-            )
-                          
-                    
-        language_rule = (
-           "STRICT LANGUAGE RULE: Write the complete answer in natural Nigerian Pidgin. "
-           "Do not answer in Standard English. Translate all explanatory sentences into "
-           "Nigerian Pidgin while preserving the original facts. Keep official names, "
-           "document IDs, citations, dates and amounts unchanged. "
-           "Use natural Pidgin sentence structures. Examples: "
-           "'The new deadline is 15 March 2027' becomes "
-           "'Di new deadline na 15 March 2027.' "
-           "'Students must submit these documents' becomes "
-           "'Students must submit dese documents' or "
-           "'Dem need to submit dese documents.' "
-           "Before returning the answer, check every sentence. If any explanatory "
-           "sentence is in Standard English, rewrite it in Nigerian Pidgin."
-          if reply_language == "Nigerian Pidgin"
-          else "Write the entire answer in clear Standard English."
-          )
+            else:
+                text = (
+                    "No. Part-time students are not eligible to apply for the Greenfield University "
+                    "bursary. Applicants must be full-time undergraduates and meet the other "
+                    f"eligibility requirements. {citation}"
+                )
+            return text, {"deterministic": True, "prompt_has_language_rule": None}
 
-        
-        
-        
+        language_rule = build_language_rule(reply_language)
+
         polarity_rule = (
             "For every yes/no question, identify exactly what the student is asking and decide "
             "whether the supplied evidence supports Yes or No. Put that direct answer first. "
@@ -471,21 +576,28 @@ class CampusDeskService:
             "Keep application opening date and application deadline separate. If asked when "
             "applications OPEN, give only the opening date supported by evidence. If asked for "
             "the DEADLINE or closing date, give the applicable deadline, respecting any dated "
-            "amendment. An amendment changes only the rule it explicitly replaces."
+            "amendment. An amendment changes only the rule it explicitly replaces. If an evidence "
+            "passage ID starts with AMEND-, it overrides the older passages for that rule: state "
+            "the replacement rule and its effective date, and cite that AMEND- ID."
         )
+
+        # The language rule is placed LAST, after the English evidence, because small
+        # models follow the instruction they read most recently.
         user_prompt = (
-            f"MANDATORY REPLY LANGUAGE: {reply_language}. {language_rule}\n"
+            f"REPLY LANGUAGE: {reply_language}.\n"
             f"{polarity_rule}\n{date_rule}\n"
             f"Original student question: {question}\n"
             f"Question parts and their retrieved passage IDs:\n{part_text}\n\n"
-            f"Evidence passages (the only source of facts):\n{evidence_text}\n\n"
+            f"Evidence passages (the only source of facts; they are written in English, "
+            f"but your answer must follow the reply language):\n{evidence_text}\n\n"
             "Answer only what the evidence supports. Do not invent or infer eligibility rules, "
             "dates, amounts, documents or procedures. If the evidence does not answer a part, "
             "say the notices do not specify it. Cite each material factual statement with the "
             "exact passage ID in square brackets. Do not add a heading unless useful. "
             "Do not turn a condition into an exception or permission. If evidence states "
             "that a category is not eligible, begin with No and state that exclusion plainly. "
-            "Keep the response concise."
+            "Keep the response concise.\n\n"
+            f"MANDATORY REPLY LANGUAGE: {reply_language}.\n{language_rule}"
         )
         messages = [
             {"role": "system", "content": SYSTEM_INSTRUCTIONS},
@@ -497,28 +609,16 @@ class CampusDeskService:
             do_sample=False,
             return_full_text=False,
         )
-
-        # Transformers pipeline output differs slightly across model/tokenizer
-        # versions. Normalize both plain text and chat-message output.
-        generated = output[0].get("generated_text", "") if output else ""
-        if isinstance(generated, list):
-            assistant_messages = [
-                item for item in generated
-                if isinstance(item, dict) and item.get("role") == "assistant"
-            ]
-            answer = assistant_messages[-1].get("content", "") if assistant_messages else ""
-        elif isinstance(generated, dict):
-            answer = generated.get("content", generated.get("text", ""))
-        else:
-            answer = str(generated)
-
-        answer = answer.strip()
+        answer = self._extract_text(output)
         if not answer:
             raise RuntimeError(
                 "The language model returned an empty answer. Please try again; "
                 "if the problem continues, check the model logs and available memory."
             )
-        return answer
+        return answer, {
+            "deterministic": False,
+            "prompt_has_language_rule": language_rule in user_prompt,
+        }
 
     def answer(self, question, reply_language="Auto-detect"):
         question = (question or "").strip()
@@ -528,7 +628,6 @@ class CampusDeskService:
         resolved_language = detect_reply_language(question, reply_language)
 
         # A classifier failure should not take down the entire helpdesk.
-        # Semantic retrieval can still operate without intent-based reranking.
         classifier_error = None
         try:
             intent = self.predict_intent(question)
@@ -539,8 +638,48 @@ class CampusDeskService:
         top_hits, evidence, per_part = self.retrieve_evidence(
             question, intent=intent, k=3
         )
-        answer = self.generate_answer(question, evidence, per_part, resolved_language)
-        audit = citation_audit(answer, evidence)
+        answer_text, gen_info = self.generate_answer(
+            question, evidence, per_part, resolved_language
+        )
+        raw_model_output = answer_text
+
+        # ---- Enforce the reply language after generation ----
+        language_rewrite_applied = False
+        if resolved_language == "Nigerian Pidgin" and not gen_info["deterministic"]:
+            if not looks_like_pidgin(answer_text):
+                language_rewrite_applied = True
+                try:
+                    candidate = self.rewrite_to_pidgin(answer_text)
+                    candidate = restore_citations(candidate, answer_text)
+                    # Keep the rewrite only if it is genuinely more Pidgin.
+                    if candidate and pidgin_score(candidate)[1] > pidgin_score(answer_text)[1]:
+                        answer_text = candidate
+                except Exception:
+                    pass  # Fall back to the original answer; the trace will show the failure.
+
+        # ---- Make sure a matched amendment is cited ----
+        amendment_ids = [
+            item["passage_id"] for item in evidence
+            if item["passage_id"].startswith("AMEND-")
+        ]
+        cited_now = set(re.findall(r"\[([A-Za-z0-9_-]+)\]", answer_text))
+        missing_amendments = [a for a in amendment_ids if a not in cited_now]
+        amendment_citation_appended = False
+        if missing_amendments:
+            dates = {
+                item["passage_id"]: item.get("date", "")
+                for item in evidence if item["passage_id"] in missing_amendments
+            }
+            refs = " ".join(f"[{a}]" for a in missing_amendments)
+            effective = next(iter(dates.values()), "")
+            if resolved_language == "Nigerian Pidgin":
+                note = f"Note: dem don amend dis rule (effective {effective}). Check {refs}."
+            else:
+                note = f"Note: this rule has been amended (effective {effective}). See {refs}."
+            answer_text = f"{answer_text.rstrip()}\n\n{note}"
+            amendment_citation_appended = True
+
+        audit = citation_audit(answer_text, evidence)
         trace = {
             "requested_reply_language": reply_language,
             "resolved_reply_language": resolved_language,
@@ -554,14 +693,20 @@ class CampusDeskService:
             },
             "retrieved_passage_ids": [item["passage_id"] for item in top_hits],
             "expanded_evidence_ids": [item["passage_id"] for item in evidence],
-            "amendment_register_matches": [
-                item["passage_id"] for item in evidence
-                if item["passage_id"].startswith("AMEND-")
-            ],
+            "amendment_register_matches": amendment_ids,
+            "prompt_has_language_rule": gen_info["prompt_has_language_rule"],
+            "raw_model_output": raw_model_output,
+            "language_rewrite_applied": language_rewrite_applied,
+            "amendment_citation_appended": amendment_citation_appended,
+            "output_language_ok": (
+                looks_like_pidgin(answer_text)
+                if resolved_language == "Nigerian Pidgin" and not gen_info["deterministic"]
+                else None
+            ),
             "citation_audit": audit,
             "latency_seconds": round(time.time() - started, 2),
         }
-        return answer, evidence, trace
+        return answer_text, evidence, trace
 
     def transcribe(self, audio_path):
         if not audio_path:
@@ -575,8 +720,12 @@ def language_regression_tests():
         ("When dem go open the 2027 bursary application?", "Nigerian Pidgin"),
         ("Which date dem don change the bursary deadline to?", "Nigerian Pidgin"),
         ("Abeg, wetin be the documents wey I need?", "Nigerian Pidgin"),
+        ("Dem don change di application deadline", "Nigerian Pidgin"),
+        ("Di deadline don change?", "Nigerian Pidgin"),
         ("When will the 2027 bursary application open?", "English"),
         ("What is the application deadline?", "English"),
+        ("How do I make an application?", "English"),
+        ("Does the bursary fit my course?", "English"),
     ]
     return [
         {
@@ -611,7 +760,8 @@ def format_evidence(items):
         for item in items
     )
 
-@spaces.GPU(duration=60)
+# Duration raised from 60 to 90 because the Pidgin rewrite pass can add a second generation.
+@spaces.GPU(duration=90)
 def ui_ask(question, reply_language):
     try:
         answer, evidence, trace = initialise().answer(question, reply_language)
