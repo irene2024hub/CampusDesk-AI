@@ -410,9 +410,8 @@ class CampusDeskService:
             for part in per_part
         )
 
-        # Deterministic guard for the known high-risk eligibility polarity case.
-        # It is activated only when retrieved source evidence explicitly states
-        # that full-time status is required.
+        # Deterministic guard for one specific eligibility question only.
+        # It must not affect deadline, date, document or payment questions.
         q = (question or "").lower()
         asks_if_part_time_can_apply = (
             bool(re.search(r"part[- ]?time", q))
@@ -442,20 +441,17 @@ class CampusDeskService:
             )
 
         language_rule = (
-            "Write every part of the answer in natural Nigerian Pidgin. Use Pidgin grammar "
-            "and vocabulary in every sentence, heading, explanation and bullet. Do not copy "
-            "English sentence structures from the source. For example, say 'Na 5 January 2027 "
-            "dem go open application' rather than 'The application opens on 5 January 2027'. "
-            "Say 'No, part-time students no fit apply' rather than repeating the question as "
-            "a statement. Keep citations, official names, dates and amounts unchanged."
+            "Write every part of the answer in natural Nigerian Pidgin, using Pidgin grammar "
+            "and vocabulary throughout. Do not copy English sentence structures from the source. "
+            "Keep official names, citations, dates and amounts unchanged."
             if reply_language == "Nigerian Pidgin"
             else "Write the entire answer in clear Standard English."
         )
         polarity_rule = (
-            "For every yes/no question, decide whether the evidence supports Yes or No before "
-            "writing. Put that direct answer in the first sentence. Check the question's subject "
-            "and negation carefully. Never answer 'Yes' to 'Can part-time students apply?' when "
-            "the evidence requires full-time status. Do not repeat the question as if it were true."
+            "For every yes/no question, identify exactly what the student is asking and decide "
+            "whether the supplied evidence supports Yes or No. Put that direct answer first. "
+            "Do not answer a different question, introduce an eligibility issue that was not asked, "
+            "or reuse an answer from a previous request. Check negation and conditions carefully."
         )
         date_rule = (
             "Keep application opening date and application deadline separate. If asked when "
